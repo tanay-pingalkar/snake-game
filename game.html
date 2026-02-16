@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Snake game</title>
+    <script src="./p5.min.js"></script>
+    <style>
+      body {
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        background-color: rgb(10, 10, 10);
+      }
+    </style>
+  </head>
+
+  <body>
+    <button onclick=" keyPressed(`w`)">W</button>
+    <button onclick="keyPressed(`a`)">A</button>
+    <button onclick=" keyPressed(`s`)">S</button>
+    <button onclick="keyPressed(`d`)">D</button>
+    <h1 id="score">0</h1>
+    <script>
+      let snake_starting_coordinate = { x: 0, y: 0 };
+
+      let snake = [
+        { length: 19, direction: "right" },
+        { length: 19, direction: "down" },
+        { length: 19, direction: "left" },
+        { length: 10, direction: "down" },
+      ];
+      let snake_color = { r: 10, g: 200, b: 50 };
+
+      let segment_size = 15;
+      let l = 20;
+      let m = 20;
+      let canvas_size = { height: segment_size * l, width: segment_size * m };
+
+      function setup() {
+        createCanvas(canvas_size.height, canvas_size.width);
+        background(0);
+        frameRate(10);
+        update_snake_curve_range();
+        draw_snake();
+      }
+
+      function draw() {
+        background(0);
+        update_snake();
+        update_snake_curve_range();
+        check_snake_bite();
+
+        draw_apple();
+
+        draw_snake();
+      }
+
+      function is_apple_ate() {
+        if (
+          snake_head_segment.y === apple_y &&
+          snake_head_segment.x === apple_x
+        ) {
+          is_apple_eaten = true;
+
+          update_score_card();
+          return true;
+        } else {
+          return false;
+        }
+      }
+
+      let is_direction_changed = false;
+      let new_head_direction;
+
+      function fill_snake_color() {
+        fill(snake_color.r, snake_color.g, snake_color.b);
+      }
+
+      function snake_head() {
+        return snake[snake.length - 1];
+      }
+
+      function update_score_card() {
+        const h1 = document.getElementById("score");
+
+        h1.innerText = Number.parseInt(h1.innerText) + 1;
+      }
+
+      let is_apple_eaten = true;
+      let is_not_excluded = true;
+      let apple_x;
+      let apple_y;
+      function draw_apple() {
+        if (is_apple_eaten === true) {
+          do {
+            apple_x =
+              Math.floor(Math.random() * (canvas_size.width / segment_size)) *
+              segment_size;
+            apple_y =
+              Math.floor(Math.random() * (canvas_size.height / segment_size)) *
+              segment_size;
+            is_not_excluded = snake_curve_ranges.some(
+              ({ direction, from, to }) => {
+                let fx = from.x;
+                let tx = to.x;
+                let fy = from.y;
+                let ty = to.y;
+                switch (direction) {
+                  case "right":
+                    if (apple_x >= fx && apple_x <= tx && apple_y === fy) {
+                      return true;
+                    } else {
+                      return false;
+                    }
+
+                    break;
+                  case "left":
+                    if (apple_x <= fx && apple_x >= tx && apple_y === fy) {
+                      return true;
+                    } else {
+                      return false;
+                    }
+                    break;
+                  case "up":
+                    if (apple_y <= fy && apple_y >= ty && apple_x === fx) {
+                      return true;
+                    } else {
+                      return false;
+                    }
+                    break;
+                  case "down":
+                    if (apple_y >= fy && apple_y <= ty && apple_x === fx) {
+                      return true;
+                    } else {
+                      return false;
+                    }
+                    break;
+
+                  default:
+                    return false;
+                }
+                console.log(is_not_excluded);
+              }
+            );
+          } while (is_not_excluded);
+
+          is_apple_eaten = false;
+        }
+
+        fill(200, 30, 30);
+        square(apple_x, apple_y, segment_size);
+      }
+
+      let snake_curve_ranges = [];
+      let snake_head_segment;
+
+      function reset_game() {
+        snake = [{ direction: snake[snake.length - 1].direction, length: 1 }];
+        snake_starting_coordinate = {
+          x: snake_head_segment.x,
+          y: snake_head_segment.y,
+        };
+        update_snake_curve_range();
+        let h1 = document.getElementById("score");
+        h1.innerText = 0;
+        console.log("snake self bite");
+      }
+
+      function check_snake_bite() {
+        snake_curve_ranges.forEach((range, i) => {
+          let fx = range.from.x;
+          let tx = range.to.x;
+          let fy = range.from.y;
+          let ty = range.to.y;
+
+          if (i !== snake_curve_ranges.length - 1) {
+            switch (range.direction) {
+              case "right":
+                if (
+                  snake_head_segment.x >= fx &&
+                  snake_head_segment.x <= tx &&
+                  snake_head_segment.y === fy
+                ) {
+                  reset_game();
+                }
+
+                break;
+              case "left":
+                if (
+                  snake_head_segment.x <= fx &&
+                  snake_head_segment.x >= tx &&
+                  snake_head_segment.y === fy
+                ) {
+                  reset_game();
+                }
+                break;
+              case "up":
+                if (
+                  snake_head_segment.y <= fy &&
+                  snake_head_segment.y >= ty &&
+                  snake_head_segment.x === fx
+                ) {
+                  reset_game();
+                }
+                break;
+              case "down":
+                if (
+                  snake_head_segment.y >= fy &&
+                  snake_head_segment.y <= ty &&
+                  snake_head_segment.x === fx
+                ) {
+                  reset_game();
+                }
+                break;
+            }
+          }
+        });
+      }
+
+      function update_snake_curve_range() {
+        snake_curve_ranges = [];
+        let segment_coordinate = {
+          x: snake_starting_coordinate.x,
+          y: snake_starting_coordinate.y,
+        };
+        for (let curve = 0; curve < snake.length; curve++) {
+          let curve_or_overflow_curve;
+          switch (snake[curve].direction) {
+            case "right":
+              if (snake[curve - 1] !== undefined) {
+                segment_coordinate.x = segment_coordinate.x + segment_size;
+              }
+
+              for (let segment = 0; segment < snake[curve].length; segment++) {
+                if (segment_coordinate.x >= canvas_size.width) {
+                  segment_coordinate.x =
+                    segment_coordinate.x - canvas_size.width;
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                } else if (segment === 0) {
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                }
+
+                snake_curve_ranges[curve_or_overflow_curve].to = {
+                  x: segment_coordinate.x,
+                  y: segment_coordinate.y,
+                };
+
+                if (segment + 1 !== snake[curve].length) {
+                  segment_coordinate.x = segment_coordinate.x + segment_size;
+                }
+              }
+              break;
+
+            case "left":
+              if (snake[curve - 1] !== undefined) {
+                segment_coordinate.x = segment_coordinate.x - segment_size;
+              }
+
+              for (let segment = 0; segment < snake[curve].length; segment++) {
+                if (segment_coordinate.x < 0) {
+                  segment_coordinate.x =
+                    segment_coordinate.x + canvas_size.width;
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                } else if (segment === 0) {
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                }
+
+                snake_curve_ranges[curve_or_overflow_curve].to = {
+                  x: segment_coordinate.x,
+                  y: segment_coordinate.y,
+                };
+
+                if (segment + 1 !== snake[curve].length) {
+                  segment_coordinate.x = segment_coordinate.x - segment_size;
+                }
+              }
+              break;
+
+            case "down":
+              if (snake[curve - 1] !== undefined) {
+                segment_coordinate.y = segment_coordinate.y + segment_size;
+              }
+
+              for (let segment = 0; segment < snake[curve].length; segment++) {
+                if (segment_coordinate.y >= canvas_size.height) {
+                  segment_coordinate.y =
+                    segment_coordinate.y - canvas_size.height;
+
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                } else if (segment === 0) {
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                }
+                snake_curve_ranges[curve_or_overflow_curve].to = {
+                  x: segment_coordinate.x,
+                  y: segment_coordinate.y,
+                };
+
+                if (segment + 1 !== snake[curve].length) {
+                  segment_coordinate.y = segment_coordinate.y + segment_size;
+                }
+              }
+              break;
+
+            case "up":
+              if (snake[curve - 1] !== undefined) {
+                segment_coordinate.y = segment_coordinate.y - segment_size;
+              }
+
+              for (let segment = 0; segment < snake[curve].length; segment++) {
+                if (segment_coordinate.y < 0) {
+                  segment_coordinate.y =
+                    segment_coordinate.y + canvas_size.height;
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                } else if (segment === 0) {
+                  curve_or_overflow_curve =
+                    snake_curve_ranges.push({
+                      direction: snake[curve].direction,
+                      from: {
+                        x: segment_coordinate.x,
+                        y: segment_coordinate.y,
+                      },
+                    }) - 1;
+                }
+                snake_curve_ranges[curve_or_overflow_curve].to = {
+                  x: segment_coordinate.x,
+                  y: segment_coordinate.y,
+                };
+
+                if (segment + 1 !== snake[curve].length) {
+                  segment_coordinate.y = segment_coordinate.y - segment_size;
+                }
+              }
+              break;
+          }
+        }
+        snake_head_segment = {
+          x: segment_coordinate.x,
+          y: segment_coordinate.y,
+        };
+      }
+
+      function draw_snake() {
+        fill_snake_color();
+
+        for (
+          let curve_range = 0;
+          curve_range < snake_curve_ranges.length;
+          curve_range++
+        ) {
+          const range_direction = snake_curve_ranges[curve_range].direction;
+          const from_x = snake_curve_ranges[curve_range].from.x;
+          const to_x = snake_curve_ranges[curve_range].to.x;
+          const from_y = snake_curve_ranges[curve_range].from.y;
+          const to_y = snake_curve_ranges[curve_range].to.y;
+          switch (range_direction) {
+            case "right":
+              for (let x = from_x; x <= to_x; x = x + segment_size) {
+                square(x, from_y, segment_size);
+              }
+
+              break;
+
+            case "left":
+              for (let x = from_x; to_x <= x; x = x - segment_size) {
+                square(x, from_y, segment_size);
+              }
+              break;
+
+            case "down":
+              for (let y = from_y; y <= to_y; y = y + segment_size) {
+                square(from_x, y, segment_size);
+              }
+              break;
+
+            case "up":
+              for (let y = from_y; to_y <= y; y = y - segment_size) {
+                square(from_x, y, segment_size);
+              }
+              break;
+          }
+        }
+      }
+
+      function snake_tail() {
+        return snake[0];
+      }
+
+      function update_snake() {
+        let is_apple_atee = is_apple_ate();
+        if (is_apple_atee !== true) {
+          snake[0].length--;
+        }
+
+        if (is_direction_changed === true) {
+          snake.push({
+            length: 0,
+            direction: new_head_direction,
+          });
+          is_direction_changed = false;
+        }
+        snake[snake.length - 1].length++;
+
+        if (snake_tail().length === 0 && snake.length !== 1) {
+          snake.shift();
+        }
+        if (is_apple_atee !== true) {
+          switch (snake_tail().direction) {
+            case "right":
+              snake_starting_coordinate.x =
+                snake_starting_coordinate.x + segment_size;
+
+              if (snake_starting_coordinate.x >= canvas_size.width) {
+                snake_starting_coordinate.x =
+                  snake_starting_coordinate.x - canvas_size.width;
+              }
+
+              break;
+
+            case "left":
+              snake_starting_coordinate.x =
+                snake_starting_coordinate.x - segment_size;
+
+              if (snake_starting_coordinate.x < 0) {
+                snake_starting_coordinate.x =
+                  snake_starting_coordinate.x + canvas_size.width;
+              }
+
+              break;
+            case "down":
+              snake_starting_coordinate.y =
+                snake_starting_coordinate.y + segment_size;
+
+              if (snake_starting_coordinate.y >= canvas_size.height) {
+                snake_starting_coordinate.y =
+                  snake_starting_coordinate.y - canvas_size.height;
+              }
+              break;
+            case "up":
+              snake_starting_coordinate.y =
+                snake_starting_coordinate.y - segment_size;
+
+              if (snake_starting_coordinate.y < 0) {
+                snake_starting_coordinate.y =
+                  snake_starting_coordinate.y + canvas_size.height;
+              }
+              break;
+          }
+        }
+      }
+
+      function keyPressed(non_keyboard_key) {
+        if (
+          snake_head().direction === "right" ||
+          snake_head().direction === "left"
+        ) {
+          switch (key || non_keyboard_key) {
+            case "s":
+              is_direction_changed = true;
+              new_head_direction = "down";
+
+              break;
+
+            case "w":
+              is_direction_changed = true;
+              new_head_direction = "up";
+
+              break;
+          }
+        } else if (
+          snake_head().direction === "up" ||
+          snake_head().direction === "down"
+        ) {
+          switch (key || non_keyboard_key) {
+            case "a":
+              is_direction_changed = true;
+              new_head_direction = "left";
+
+              break;
+
+            case "d":
+              is_direction_changed = true;
+              new_head_direction = "right";
+
+              break;
+          }
+        }
+      }
+    </script>
+  </body>
+</html>
